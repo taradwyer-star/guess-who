@@ -72,8 +72,7 @@ function App() {
   const standing = cards.filter(c => !flipped.has(c.id));
 
   const flipCard = (id) => {
-    const card = cards.find(c => c.id===id);
-    if (flipped.has(id) || card.name===MYSTERY) return;
+    if (flipped.has(id)) return;
     setFlipped(prev => new Set([...prev, id]));
   };
   const makeGuess = (name) => { setFinalGuess(name); setPhase("result"); };
@@ -83,7 +82,7 @@ function App() {
     const isFlipped = flipped.has(card.id);
     const isGuessable = allCluesShown && !isFlipped;
     return (
-      <div onClick={() => { if(isFlipped) return; allCluesShown ? makeGuess(card.name) : flipCard(card.id); }}
+      <div       onClick={() => { if(allCluesShown) { if(!isFlipped) makeGuess(card.name); } else flipCard(card.id); }}
         style={{
           width:"88px", borderRadius:"10px", padding:"10px 6px", textAlign:"center",
           cursor: isFlipped?"default":"pointer", transition:"all 0.2s",
