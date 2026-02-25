@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Guess Who? — Marketing Team</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #1a1a2e; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const NAMES = [
+  "Dayo","Sageoia","Joe","Abdul","Daniela","Adrian","Burcu","Janeth",
+  "Tara","Emily","Jodi Ann","Syd D","Syd L","Scott","Sarah","Tatiana",
+  "Flor","Valentina","Dan","Jeff","Josh","Maria"
+];
+const MYSTERY = "Joe";
+const CLUES = [
+  "🌏 This person was born in Australia.",
+  "🗣️ This person can speak Spanish at a pro working level.",
+  "🍷 This person is a Level I Sommelier.",
+  "🌱 This person is recognized in their home state as a Master Gardener.",
+  "🏺 This person considers themselves a potter (clay, not wizard).",
+];
+const ANIMALS = [
+  "🦁","🐻","🦊","🐼","🐨","🐯","🦝","🐸","🦉","🐺",
+  "🦄","🐮","🦋","🐧","🦜","🐙","🦩","🐬","🦚","🐻‍❄️","🦔","🦘"
+];
+const ROW_SIZES = [6,6,6,4];
+const gold = "#e0b96a";
+const bg = "linear-gradient(135deg,#1a1a2e,#16213e,#0f3460)";
+
+function shuffle(arr, rng) {
+  const a = [...arr];
+  for (let i = a.length-1; i > 0; i--) {
+    const j = Math.floor(rng()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+function makeRng(seed) {
+  let s = seed;
+  return () => { s=(s*1664525+1013904223)&0xffffffff; return (s>>>0)/0xffffffff; };
+}
+
+function App() {
+  const sessionSeed = React.useMemo(() => Date.now(), []);
+  const cards = React.useMemo(() => {
+    const rng = makeRng(sessionSeed);
+    const sn = shuffle(NAMES, rng);
+    const sa = shuffle(ANIMALS, rng);
+    return sn.map((name,i) => ({id:i, name, animal:sa[i]}));
+  }, [sessionSeed]);
+
+  const rows = React.useMemo(() => {
+    let i = 0;
+    return ROW_SIZES.map(count => { const row = cards.slice(i,i+count); i+=count; return row; });
+  }, [cards]);
+
+  const [phase, setPhase] = React.useState("intro");
+  const [clueIndex, setClueIndex] = React.useState(0);
+  const [flipped, setFlipped] = React.useState(new Set());
+  const [finalGuess, setFinalGuess] = React.useState(null);
+
+  const allCluesShown = clueIndex >= CLUES.length;
+  const standing = cards.filter(c => !flipped.has(c.id));
+
+  const flipCard = (id) => {
+    const card = cards.find(c => c.id===id);
+    if (flipped.has(id) || card.name===MYSTERY) return;
+    setFlipped(prev => new Set([...prev, id]));
+  };
+  const makeGuess = (name) => { setFinalGuess(name); setPhase("result"); };
+  const reset = () => { setPhase("intro"); setClueIndex(0); setFlipped(new Set()); setFinalGuess(null); };
+
+  const Card = ({card}) => {
+    const isFlipped = flipped.has(card.id);
+    const isGuessable = allCluesShown && !isFlipped;
+    return (
+      <div onClick={() => { if(isFlipped) return; allCluesShown ? makeGuess(card.name) : flipCard(card.id); }}
+        style={{
+          width:"88px", borderRadius:"10px", padding:"10px 6px", textAlign:"center",
+          cursor: isFlipped?"default":"pointer", transition:"all 0.2s",
+          opacity: isFlipped?0.18:1,
+          background: isFlipped?"rgba(255,255,255,0.02)":isGuessable?"rgba(110,231,183,0.12)":"rgba(255,255,255,0.08)",
+          border: isFlipped?"1px solid rgba(255,255,255,0.04)":isGuessable?"2px solid #6ee7b7":"1px solid rgba(224,185,106,0.2)",
+          transform: isFlipped?"scale(0.92)":"scale(1)",
+          filter: isFlipped?"grayscale(1)":"none",
+          flexShrink:0,
+        }}>
+        <div style={{fontSize:"26px",marginBottom:"4px"}}>{card.animal}</div>
+        <div style={{fontSize:"10px",fontWeight:"700",color:isFlipped?"#3a4a5a":"white",lineHeight:"1.3"}}>{card.name}</div>
+        {isFlipped && <div style={{fontSize:"9px",color:"#3a4a5a",marginTop:"2px"}}>out</div>}
+      </div>
+    );
+  };
+
+  if (phase==="intro") return (
+    <div style={{minHeight:"100vh",background:bg,display:"flex",alignItems:"center",justifyContent:"center",padding:"20px"}}>
+      <div style={{textAlign:"center",color:"white",maxWidth:"440px"}}>
+        <div style={{fontSize:"56px",marginBottom:"12px"}}>🐾</div>
+        <h1 style={{fontSize:"32px",fontWeight:"800",margin:"0 0 8px",background:`linear-gradient(90deg,${gold},#f5d78e)`,WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}}>Guess Who?</h1>
+        <p style={{fontSize:"14px",color:"#a0b4d0",margin:"0 0 4px"}}>Marketing Team Edition</p>
+        <p style={{fontSize:"12px",color:"#6a8099",margin:"0 0 32px"}}>5 clues. 22 suspects. One mystery colleague.</p>
+        <button onClick={()=>setPhase("playing")} style={{background:`linear-gradient(90deg,${gold},#f5a623)`,border:"none",borderRadius:"12px",padding:"13px 40px",fontSize:"16px",fontWeight:"700",color:"#1a1a2e",cursor:"pointer"}}>
+          Let's Play 🎯
+        </button>
+      </div>
+    </div>
+  );
+
+  if (phase==="result") {
+    const correct = finalGuess===MYSTERY;
+    return (
+      <div style={{minHeight:"100vh",background:bg,display:"flex",alignItems:"center",justifyContent:"center",padding:"20px"}}>
+        <div style={{textAlign:"center",color:"white",maxWidth:"440px"}}>
+          <div style={{fontSize:"64px",marginBottom:"12px"}}>{correct?"🎉":"😬"}</div>
+          <h2 style={{fontSize:"24px",fontWeight:"800",margin:"0 0 10px",color:correct?"#6ee7b7":"#f87171"}}>{correct?"You got it!":"Not quite!"}</h2>
+          <p style={{color:"#a0b4d0",margin:"0 0 4px"}}>You guessed: <strong style={{color:"white"}}>{finalGuess}</strong></p>
+          <p style={{color:"#a0b4d0",margin:"0 0 20px"}}>Mystery colleague: <strong style={{color:gold,fontSize:"18px"}}>Joe 🦊</strong></p>
+          <div style={{background:"rgba(255,255,255,0.05)",borderRadius:"12px",padding:"14px",marginBottom:"20px",textAlign:"left"}}>
+            <p style={{color:"#a0b4d0",fontSize:"11px",fontWeight:"700",textTransform:"uppercase",letterSpacing:"1px",margin:"0 0 8px"}}>The 5 Clues</p>
+            {CLUES.map((c,i)=><p key={i} style={{color:"#d0e0f0",fontSize:"13px",margin:"0 0 5px"}}>{c}</p>)}
+          </div>
+          <button onClick={reset} style={{background:`linear-gradient(90deg,${gold},#f5a623)`,border:"none",borderRadius:"12px",padding:"11px 28px",fontSize:"14px",fontWeight:"700",color:"#1a1a2e",cursor:"pointer"}}>Play Again</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{height:"100vh",background:bg,padding:"12px 16px",display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <div style={{textAlign:"center",marginBottom:"8px",flexShrink:0}}>
+        <h1 style={{fontSize:"17px",fontWeight:"800",color:gold,margin:"0 0 2px"}}>🐾 Guess Who? — Marketing Team</h1>
+        <p style={{color:"#6a8099",fontSize:"11px"}}>Flip down people who don't match. Flips are permanent!</p>
+      </div>
+
+      <div style={{maxWidth:"700px",width:"100%",margin:"0 auto 10px",background:"rgba(255,255,255,0.07)",borderRadius:"12px",padding:"12px 16px",border:"1px solid rgba(224,185,106,0.2)",flexShrink:0}}>
+        {clueIndex < CLUES.length ? (
+          <>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"6px"}}>
+              <span style={{color:gold,fontSize:"10px",fontWeight:"700",textTransform:"uppercase",letterSpacing:"1px"}}>Clue {clueIndex+1} of {CLUES.length}</span>
+              <div style={{display:"flex",gap:"4px"}}>
+                {CLUES.map((_,i)=><div key={i} style={{width:"8px",height:"8px",borderRadius:"50%",background:i<=clueIndex?gold:"rgba(255,255,255,0.15)"}}/>)}
+              </div>
+            </div>
+            <p style={{color:"white",fontSize:"14px",fontWeight:"600",margin:"0 0 10px"}}>{CLUES[clueIndex]}</p>
+            {clueIndex < CLUES.length-1
+              ? <button onClick={()=>setClueIndex(i=>i+1)} style={{background:`linear-gradient(90deg,${gold},#f5a623)`,border:"none",borderRadius:"7px",padding:"7px 16px",fontSize:"13px",fontWeight:"700",color:"#1a1a2e",cursor:"pointer"}}>Next Clue →</button>
+              : <button onClick={()=>setClueIndex(CLUES.length)} style={{background:"linear-gradient(90deg,#6ee7b7,#34d399)",border:"none",borderRadius:"7px",padding:"7px 16px",fontSize:"13px",fontWeight:"700",color:"#1a1a2e",cursor:"pointer"}}>All clues seen — Make my guess! 🎯</button>
+            }
+          </>
+        ) : (
+          <>
+            <p style={{color:"#6ee7b7",fontSize:"14px",fontWeight:"700",margin:"0 0 2px"}}>🎯 All clues revealed! Click your final answer below.</p>
+            <p style={{color:"#a0b4d0",fontSize:"12px"}}>{standing.length} suspect{standing.length!==1?"s":""} remaining.</p>
+          </>
+        )}
+      </div>
+
+      <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:"7px",flex:1,justifyContent:"center"}}>
+        {rows.map((row,ri)=>(
+          <div key={ri} style={{display:"flex",justifyContent:"center",gap:"7px"}}>
+            {row.map(card=><Card key={card.id} card={card}/>)}
+          </div>
+        ))}
+      </div>
+
+      {!allCluesShown && (
+        <p style={{textAlign:"center",color:"#4a5a6a",fontSize:"11px",margin:"6px 0 0",flexShrink:0}}>
+          💡 Click a card to eliminate someone who doesn't match.
+        </p>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
